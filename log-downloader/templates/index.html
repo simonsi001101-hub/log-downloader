@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日志下载工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+        .radio-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .radio-item {
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .radio-item:hover {
+            border-color: #007bff;
+            background-color: #f8f9fa;
+        }
+        .radio-item.selected {
+            border-color: #007bff;
+            background-color: #e7f3ff;
+        }
+        input[type="radio"] {
+            display: none;
+        }
+        .custom-path {
+            display: none;
+            margin-top: 15px;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #007bff;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .alert {
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            display: none;
+        }
+        .alert-error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .alert-success {
+            background-color: #d1edff;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>日志下载工具</h1>
+        <div id="alert" class="alert"></div>
+        
+        <form id="downloadForm">
+            <div class="form-group">
+                <label>请选择操作：</label>
+                <div class="radio-group" id="optionGroup">
+                    <label class="radio-item">
+                        <input type="radio" name="option" value="1">
+                        定位
+                    </label>
+                    <label class="radio-item">
+                        <input type="radio" name="option" value="2">
+                        导航
+                    </label>
+                    <label class="radio-item">
+                        <input type="radio" name="option" value="3">
+                        感知
+                    </label>
+                    <label class="radio-item">
+                        <input type="radio" name="option" value="4">
+                        传感器
+                    </label>
+                    <label class="radio-item">
+                        <input type="radio" name="option" value="5">
+                        system_server
+                    </label>
+                    <label class="radio-item">
+                        <input type="radio" name="option" value="6">
+                        SPC
+                    </label>
+                    <label class="radio-item">
+                        <input type="radio" name="option" value="7">
+                        感知误检图片
+                    </label>
+                    <label class="radio-item">
+                        <input type="radio" name="option" value="9">
+                        netlink_managent
+                    </label>
+                    <label class="radio-item">
+                        <input type="radio" name="option" value="8">
+                        自定义文件夹或文件
+                    </label>
+                </div>
+            </div>
+            
+            <div class="form-group custom-path" id="customPathGroup">
+                <label for="custom_path">请输入自定义文件夹或文件路径：</label>
+                <input type="text" id="custom_path" name="custom_path" placeholder="例如：/userdata/logs/custom_folder">
+            </div>
+            
+            <button type="submit" id="downloadBtn">下载日志</button>
+            
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>正在打包和下载日志，请稍候...</p>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const radioItems = document.querySelectorAll('.radio-item');
+            const customPathGroup = document.getElementById('customPathGroup');
+            const downloadForm = document.getElementById('downloadForm');
+            const loading = document.getElementById('loading');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const alert = document.getElementById('alert');
+            
+            function showAlert(message, type) {
+                alert.textContent = message;
+                alert.className = `alert alert-${type}`;
+                alert.style.display = 'block';
+            }
+            
+            function hideAlert() {
+                alert.style.display = 'none';
+            }
+            
+            // 单选按钮点击效果
+            radioItems.forEach(item => {
+                const radio = item.querySelector('input[type="radio"]');
+                
+                item.addEventListener('click', () => {
+                    // 移除所有选中状态
+                    radioItems.forEach(i => i.classList.remove('selected'));
+                    // 添加当前选中状态
+                    item.classList.add('selected');
+                    // 选中radio
+                    radio.checked = true;
+                    
+                    // 显示/隐藏自定义路径输入框
+                    if (radio.value === '8') {
+                        customPathGroup.style.display = 'block';
+                    } else {
+                        customPathGroup.style.display = 'none';
+                    }
+                    
+                    hideAlert();
+                });
+            });
+            
+            // 表单提交
+            downloadForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const formData = new FormData(this);
+                const option = formData.get('option');
+                
+                if (!option) {
+                    showAlert('请选择操作选项！', 'error');
+                    return;
+                }
+                
+                if (option === '8') {
+                    const customPath = formData.get('custom_path');
+                    if (!customPath) {
+                        showAlert('请输入自定义路径！', 'error');
+                        return;
+                    }
+                }
+                
+                // 显示加载中
+                loading.style.display = 'block';
+                downloadBtn.disabled = true;
+                hideAlert();
+                
+                // 提交表单
+                fetch('/download', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        return response.text().then(text => { throw new Error(text) });
+                    }
+                    return response.blob();
+                })
+                .then(blob => {
+                    if (blob.size === 0) {
+                        throw new Error('下载的文件为空');
+                    }
+                    
+                    // 创建下载链接
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.style.display = 'none';
+                    a.href = url;
+                    
+                    // 从响应头获取文件名，如果没有就使用默认名
+                    const contentDisposition = response.headers.get('content-disposition');
+                    let filename = 'logs.tar.gz';
+                    if (contentDisposition) {
+                        const filenameMatch = contentDisposition.match(/filename="?(.+)"?/);
+                        if (filenameMatch) {
+                            filename = filenameMatch[1];
+                        }
+                    }
+                    
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                    
+                    showAlert('下载成功！', 'success');
+                })
+                .catch(error => {
+                    console.error('Download error:', error);
+                    showAlert('下载失败: ' + error.message, 'error');
+                })
+                .finally(() => {
+                    loading.style.display = 'none';
+                    downloadBtn.disabled = false;
+                });
+            });
+        });
+    </script>
+</body>
+</html>
